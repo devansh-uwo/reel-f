@@ -195,7 +195,7 @@ const Sidebar = ({ isOpen, onClose }) => {
     try {
       await chatStorageService.deleteSession(sessionIdToDelete);
       const updatedSessions = await chatStorageService.getSessions();
-      setSessions(updatedSessions);
+      setSessions(Array.isArray(updatedSessions) ? updatedSessions : []);
       if (currentSessionId === sessionIdToDelete) {
         navigate('/dashboard/chat/new');
       }
@@ -348,7 +348,7 @@ const Sidebar = ({ isOpen, onClose }) => {
                   {t('history')}
                 </h3>
 
-                {sessions
+                {(Array.isArray(sessions) ? sessions : [])
                   .filter(session => session.title?.toLowerCase().includes(searchQuery.toLowerCase()))
                   .map((session) => (
                     <div key={session.sessionId} className="group relative px-2">
@@ -412,7 +412,7 @@ const Sidebar = ({ isOpen, onClose }) => {
                     </div>
                   ))}
 
-                {sessions.length === 0 && (
+                {Array.isArray(sessions) && sessions.length === 0 && (
                   <div className="px-4 text-xs text-subtext italic">{t('noRecentChats') || 'No recent chats'}</div>
                 )}
               </>

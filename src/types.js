@@ -57,7 +57,7 @@ export const AppRoute = {
 };
 
 // API Base URL
-const API = window._env_?.AISA_BACKEND_API || import.meta.env.VITE_AISA_BACKEND_API;
+const API = window._env_?.AISA_BACKEND_API || import.meta.env.VITE_AISA_BACKEND_API || '/api';
 
 const apis = {
   resetPassword: `${API}/auth/reset-password-otp`,
@@ -91,7 +91,12 @@ const apis = {
     history: `${API}/subscription/credit-usage-history`,
     purchase: `${API}/subscription/purchase-plan`,
     verify: `${API}/subscription/verify-payment`,
-  }
+  },
+  generateReel: `${API}/reel/generate`,
+  generateAd: `${API}/ad-studio/generate`,
+  generateFacelessVideo: `${API}/faceless-video/generate`,
+  imageGenerate: `${API}/image/generate`,
+  imageEdit: `${API}/image/edit`,
 };
 
 export { API, apis };

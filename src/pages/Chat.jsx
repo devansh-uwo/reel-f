@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, Fragment } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useSubscription } from '../context/SubscriptionContext';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Send, Bot, User, Sparkles, Plus, Monitor, ChevronDown, History, Paperclip, X, FileText, Image as ImageIcon, Cloud, HardDrive, Edit2, Download, Mic, Wand2, Eye, FileSpreadsheet, Presentation, File as FileIcon, MoreVertical, Trash2, Check, Camera, Video, Copy, ThumbsUp, ThumbsDown, Share, Search, Undo2, Menu as MenuIcon, Volume2, Pause, Headphones, MessageCircle, ExternalLink, ZoomIn, ZoomOut, RotateCcw, Minus, Code, Globe } from 'lucide-react';
+import { Send, Bot, User, Sparkles, Plus, Monitor, ChevronDown, History, Paperclip, X, FileText, Image as ImageIcon, Cloud, HardDrive, Edit2, Download, Mic, Wand2, Eye, FileSpreadsheet, Presentation, File as FileIcon, MoreVertical, Trash2, Check, Camera, Video, Copy, ThumbsUp, ThumbsDown, Share, Search, Undo2, Menu as MenuIcon, Volume2, Pause, Headphones, MessageCircle, ExternalLink, ZoomIn, ZoomOut, RotateCcw, Minus, Code, Globe, Film, ShoppingBag, Youtube } from 'lucide-react';
 import { renderAsync } from 'docx-preview';
 import * as XLSX from 'xlsx';
 import { Menu, Transition, Dialog, Portal } from '@headlessui/react';
@@ -28,6 +28,10 @@ import { detectMode, getModeName, getModeIcon, getModeColor, MODES } from '../ut
 import { getUserData, sessionsData, toggleState, memoryData } from '../userStore/userData';
 import { usePersonalization } from '../context/PersonalizationContext';
 import OnboardingModal from '../Components/OnboardingModal';
+import InstaReelMaker from '../Components/InstaReelMaker/InstaReelMaker';
+import EComAdStudio from '../Components/EComAdStudio/EComAdStudio';
+import FacelessVideoExplainer from '../Components/FacelessVideoExplainer/FacelessVideoExplainer';
+import PricingModal from '../Components/Pricing/PricingModal';
 
 
 const FEEDBACK_PROMPTS = {
@@ -300,13 +304,19 @@ const Chat = () => {
   const [isDocumentConvert, setIsDocumentConvert] = useState(false);
   const [isCodeWriter, setIsCodeWriter] = useState(false);
   const [isVideoGeneration, setIsVideoGeneration] = useState(false);
+  const [isInstaReelMaker, setIsInstaReelMaker] = useState(false);
+  const [isEComAdStudio, setIsEComAdStudio] = useState(false);
+  const [isFacelessVideo, setIsFacelessVideo] = useState(false);
   const [videoAspectRatio, setVideoAspectRatio] = useState('');
   const [imageAspectRatio, setImageAspectRatio] = useState('1:1');
   const abortControllerRef = useRef(null);
   const voiceUsedRef = useRef(false); // Track if voice input was used
   const inputRef = useRef(null); // Ref for textarea input
   const transcriptRef = useRef(''); // Ref for speech transcript
+  const [isCreatorMenuOpen, setIsCreatorMenuOpen] = useState(false);
   const isManualStopRef = useRef(false); // Track manual stop to avoid recursive loops
+  const creatorMenuRef = useRef(null);
+  const creatorBtnRef = useRef(null);
 
   const toolsBtnRef = useRef(null);
   const toolsMenuRef = useRef(null);
@@ -333,9 +343,19 @@ const Chat = () => {
       ) {
         setIsToolsMenuOpen(false);
       }
+
+      // Close Creator Menu
+      if (
+        creatorMenuRef.current &&
+        !creatorMenuRef.current.contains(event.target) &&
+        creatorBtnRef.current &&
+        !creatorBtnRef.current.contains(event.target)
+      ) {
+        setIsCreatorMenuOpen(false);
+      }
     };
 
-    if (isAttachMenuOpen || isToolsMenuOpen) {
+    if (isAttachMenuOpen || isToolsMenuOpen || isCreatorMenuOpen) {
       document.addEventListener('mousedown', handleClickOutside);
     }
 
@@ -4666,6 +4686,18 @@ For "Remix" requests with an attachment, analyze the attached image, then create
                         if (inputRef.current) inputRef.current.focus();
                         toast.success("Code Writer Mode Enabled");
                       }
+                    },
+                    {
+                      icon: <ShoppingBag className="w-5 h-5 text-indigo-500" />,
+                      title: "E-Commerce Ad Studio",
+                      desc: "Create AI product ads instantly",
+                      action: () => setIsEComAdStudio(true)
+                    },
+                    {
+                      icon: <Youtube className="w-5 h-5 text-red-500" />,
+                      title: "Faceless Video Explainer",
+                      desc: "Create YouTube videos from articles",
+                      action: () => setIsFacelessVideo(true)
                     }
                   ].map((item, index) => (
                     <button
@@ -4824,6 +4856,7 @@ For "Remix" requests with an attachment, analyze the attached image, then create
                 <AnimatePresence>
                   {isToolsMenuOpen && (
                     <motion.div
+                      id="tools-menu"
                       initial={{ opacity: 0, scale: 0.9, y: 10 }}
                       animate={{ opacity: 1, scale: 1, y: 0 }}
                       exit={{ opacity: 0, scale: 0.9, y: 10 }}
@@ -4857,7 +4890,7 @@ For "Remix" requests with an attachment, analyze the attached image, then create
                           </div>
                           <div className="flex-1 min-w-0">
                             <span className="text-[14px] font-bold text-maintext block leading-tight">Generate Image</span>
-                            <span className="text-[10px] text-subtext block leading-tight truncate mt-0.5">Create beautiful visuals from text</span>
+                            <span className="text-[10px] text-subtext block leading-tight truncate mt-0.5">Create visuals from text</span>
                           </div>
                         </button>
 
@@ -4974,7 +5007,7 @@ For "Remix" requests with an attachment, analyze the attached image, then create
                           </div>
                           <div className="flex-1 min-w-0">
                             <span className="text-[14px] font-bold text-maintext block leading-tight">Convert Documents</span>
-                            <span className="text-[10px] text-subtext block leading-tight truncate mt-0.5">PDF ↔ Word conversion</span>
+                            <span className="text-[10px] text-subtext block leading-tight truncate mt-0.5">PDF &harr; Word conversion</span>
                           </div>
                         </button>
 
@@ -5007,6 +5040,89 @@ For "Remix" requests with an attachment, analyze the attached image, then create
                   )}
                 </AnimatePresence>
 
+                <AnimatePresence>
+                  {isCreatorMenuOpen && (
+                    <motion.div
+                      id="creator-menu"
+                      initial={{ opacity: 0, scale: 0.9, y: 10 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.9, y: 10 }}
+                      transition={{ duration: 0.2, ease: "easeOut" }}
+                      ref={creatorMenuRef}
+                      className="absolute bottom-full left-0 mb-[12px] w-[min(94vw,320px)] sm:w-[350px] bg-surface/95 dark:bg-[#1a1a1a]/95 border border-border/50 rounded-3xl shadow-2xl overflow-hidden z-30 backdrop-blur-xl ring-1 ring-black/5"
+                      style={{ maxHeight: 'calc(100vh - 200px)' }}
+                    >
+                      <div className="px-4 py-3 bg-secondary/30 border-b border-border/50 shrink-0">
+                        <h3 className="text-[11px] font-bold text-subtext uppercase tracking-widest flex items-center gap-2">
+                          <Film className="w-3.5 h-3.5 text-primary" /> AISA Creator Studio
+                        </h3>
+                        <p className="text-[9px] text-subtext/60 font-medium ml-5.5 uppercase tracking-tighter">Create viral content with AI</p>
+                      </div>
+                      <div className="p-1.5 pb-4 space-y-1 overflow-y-auto custom-scrollbar" style={{ maxHeight: 'calc(100vh - 220px)' }}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsCreatorMenuOpen(false);
+                            setIsInstaReelMaker(true);
+                          }}
+                          className="w-full text-left px-3 py-2.5 flex items-center gap-3 rounded-2xl transition-all group cursor-pointer hover:bg-primary/5"
+                        >
+                          <div className="w-10 h-10 rounded-full border border-border bg-surface flex items-center justify-center transition-colors shrink-0 group-hover:border-primary/30 group-hover:bg-primary/10">
+                            <Film className="w-4.5 h-4.5 text-subtext group-hover:text-primary" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <span className="text-[14px] font-bold text-maintext block leading-tight">Insta Reel Maker</span>
+                            <span className="text-[10px] text-subtext block leading-tight truncate mt-0.5">Create viral Instagram reels with captions & hashtags</span>
+                          </div>
+                          <span className="shrink-0 px-1.5 py-0.5 bg-primary text-white text-[9px] font-black rounded-full uppercase tracking-tight shadow-sm ring-1 ring-white/20">
+                            NEW
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsCreatorMenuOpen(false);
+                            setIsEComAdStudio(true);
+                          }}
+                          className="w-full text-left px-3 py-2.5 flex items-center gap-3 rounded-2xl transition-all group cursor-pointer hover:bg-primary/5"
+                        >
+                          <div className="w-10 h-10 rounded-full border border-border bg-surface flex items-center justify-center transition-colors shrink-0 group-hover:border-primary/30 group-hover:bg-primary/10">
+                            <ShoppingBag className="w-4.5 h-4.5 text-subtext group-hover:text-primary" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <span className="text-[14px] font-bold text-maintext block leading-tight">E-Commerce Ad Studio</span>
+                            <span className="text-[10px] text-subtext block leading-tight truncate mt-0.5">Generate AI product ads instantly</span>
+                          </div>
+                          <span className="shrink-0 px-1.5 py-0.5 bg-primary text-white text-[9px] font-black rounded-full uppercase tracking-tight shadow-sm ring-1 ring-white/20">
+                            NEW
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsCreatorMenuOpen(false);
+                            setIsFacelessVideo(true);
+                          }}
+                          className="w-full text-left px-3 py-2.5 flex items-center gap-3 rounded-2xl transition-all group cursor-pointer hover:bg-primary/5"
+                        >
+                          <div className="w-10 h-10 rounded-full border border-border bg-surface flex items-center justify-center transition-colors shrink-0 group-hover:border-primary/30 group-hover:bg-primary/10">
+                            <Youtube className="w-4.5 h-4.5 text-subtext group-hover:text-primary" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <span className="text-[14px] font-bold text-maintext block leading-tight">Faceless Video Explainer</span>
+                            <span className="text-[10px] text-subtext block leading-tight truncate mt-0.5">Create YouTube videos from articles</span>
+                          </div>
+                          <span className="shrink-0 px-1.5 py-0.5 bg-primary text-white text-[9px] font-black rounded-full uppercase tracking-tight shadow-sm ring-1 ring-white/20">
+                            NEW
+                          </span>
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
                 <button
                   type="button"
                   onClick={() => setIsAttachMenuOpen(!isAttachMenuOpen)}
@@ -5018,11 +5134,28 @@ For "Remix" requests with an attachment, analyze the attached image, then create
 
                 <button
                   type="button"
-                  onClick={() => setIsToolsMenuOpen(!isToolsMenuOpen)}
-                  className="w-[40px] h-[40px] rounded-full flex items-center justify-center text-subtext hover:text-primary hover:bg-secondary transition-all active:scale-95 shadow-sm hover:shadow-md"
+                  ref={toolsBtnRef}
+                  onClick={() => {
+                    setIsToolsMenuOpen(!isToolsMenuOpen);
+                    setIsCreatorMenuOpen(false);
+                  }}
+                  className={`w-[40px] h-[40px] rounded-full flex items-center justify-center transition-all active:scale-95 shadow-sm hover:shadow-md ${isToolsMenuOpen ? 'bg-primary text-white' : 'text-subtext hover:text-primary hover:bg-secondary'}`}
                   title="AISA Magic Tools"
                 >
                   <Sparkles className="w-[20px] h-[20px]" />
+                </button>
+
+                <button
+                  type="button"
+                  ref={creatorBtnRef}
+                  onClick={() => {
+                    setIsCreatorMenuOpen(!isCreatorMenuOpen);
+                    setIsToolsMenuOpen(false);
+                  }}
+                  className={`w-[40px] h-[40px] rounded-full flex items-center justify-center transition-all active:scale-95 shadow-sm hover:shadow-md ${isCreatorMenuOpen ? 'bg-primary text-white' : 'text-subtext hover:text-primary hover:bg-secondary'}`}
+                  title="AISA Creator Studio"
+                >
+                  <Film className="w-[20px] h-[20px]" />
                 </button>
               </div>
 
@@ -5441,6 +5574,27 @@ For "Remix" requests with an attachment, analyze the attached image, then create
           </div>
         )
       }
+      {/* ===== INSTA REEL MAKER MODAL ===== */}
+      <AnimatePresence>
+        {isInstaReelMaker && (
+          <InstaReelMaker onClose={() => setIsInstaReelMaker(false)} />
+        )}
+      </AnimatePresence>
+
+      {/* ===== E-COMMERCE AD STUDIO MODAL ===== */}
+      <AnimatePresence>
+        {isEComAdStudio && (
+          <EComAdStudio onClose={() => setIsEComAdStudio(false)} />
+        )}
+      </AnimatePresence>
+
+      {/* ===== FACELESS VIDEO EXPLAINER MODAL ===== */}
+      <AnimatePresence>
+        {isFacelessVideo && (
+          <FacelessVideoExplainer onClose={() => setIsFacelessVideo(false)} />
+        )}
+      </AnimatePresence>
+
     </div >
   );
 };

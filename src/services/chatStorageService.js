@@ -80,11 +80,20 @@ export const chatStorageService = {
 
   async getSessions() {
     try {
-      const response = await axios.get(`${API_BASE_URL}/chat`, {
+      const response = await axios.get(`${API_BASE_URL}/chat/history`, {
         headers: getAuthHeaders(),
         withCredentials: true
       });
-      return response.data;
+      // Backend returns { success: true, data: conversations }
+      const data = response.data;
+      if (data && data.success && Array.isArray(data.data)) {
+        return data.data.map(s => ({
+          sessionId: s._id,
+          title: s.title || "New Chat",
+          lastModified: s.lastMessageAt || s.createdAt || Date.now()
+        }));
+      }
+      return [];
     } catch (error) {
       console.warn("Backend sessions fetch failed, using local:", error);
       const sessions = [];
