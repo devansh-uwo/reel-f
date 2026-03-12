@@ -54,10 +54,11 @@ export const AppRoute = {
   PRIVACY_POLICY: "/privacy-policy",
   TERMS_OF_SERVICE: "/terms-of-service",
   COOKIE_POLICY: "/cookie-policy",
+  ADMIN_DASHBOARD: "/dashboard/admin",
 };
 
 // API Base URL
-const API = window._env_?.AISA_BACKEND_API || import.meta.env.VITE_AISA_BACKEND_API || '/api';
+const API = window._env_?.AISA_BACKEND_API || import.meta.env.VITE_AISA_BACKEND_API || "http://localhost:8080/api";
 
 const apis = {
   resetPassword: `${API}/auth/reset-password-otp`,
@@ -82,13 +83,14 @@ const apis = {
   logIn: `${API}/auth/login`,
   signUp: `${API}/auth/signup`,
   googleLogin: `${API}/auth/google`,
+  socialLogin: `${API}/auth/social-login`,
   forgotPassword: `${API}/auth/forgot-password`,
   emailVerificationApi: `${API}/auth/verify-email`,
   resendCode: `${API}/auth/resend-code`,
   subscription: {
     status: `${API}/subscription/status`,
     credits: `${API}/subscription/user-credits`,
-    history: `${API}/subscription/credit-usage-history`,
+    history: `${API}/subscription/credit-history`,
     purchase: `${API}/subscription/purchase-plan`,
     verify: `${API}/subscription/verify-payment`,
   },
@@ -97,6 +99,14 @@ const apis = {
   generateFacelessVideo: `${API}/faceless-video/generate`,
   imageGenerate: `${API}/image/generate`,
   imageEdit: `${API}/image/edit`,
+  aibase: {
+    chat: `${API}/aibase/chat`,
+    knowledge: `${API}/aibase/knowledge`,
+    documents: `${API}/aibase/knowledge/documents`,
+    upload: `${API}/aibase/knowledge/upload`,
+    download: (id) => `${API}/aibase/knowledge/download/${id}`,
+    delete: (id) => `${API}/aibase/knowledge/${id}`,
+  }
 };
 
 export { API, apis };

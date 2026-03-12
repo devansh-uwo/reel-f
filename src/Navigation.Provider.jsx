@@ -9,6 +9,8 @@ import Chat from './pages/Chat';
 import Sidebar from './Components/SideBar/Sidebar.jsx';
 import Profile from './pages/Profile';
 import AiPersonalAssistantDashboard from './pages/AiPersonalAssistant/Dashboard';
+import Pricing from './pages/Pricing';
+import CreditUpsellPopup from './Components/CreditUpsellPopup';
 
 
 
@@ -22,13 +24,9 @@ import ResetPassword from './pages/ResetPassword.jsx';
 import PrivacyPolicy from './pages/PrivacyPolicy.jsx';
 import TermsOfService from './pages/TermsOfService.jsx';
 import CookiePolicy from './pages/CookiePolicy.jsx';
-import PlatformSubscriptionModal from './Components/SubscriptionForm/PlatformSubscriptionModal.jsx';
-
 import { AnimatePresence, motion } from 'framer-motion';
 import { lazy, Suspense } from 'react';
 import ProtectedRoute from './Components/ProtectedRoute/ProtectedRoute.jsx';
-import { SubscriptionProvider, useSubscription } from './context/SubscriptionContext';
-import UpgradeModal from './Components/Subscription/UpgradeModal.jsx';
 
 // Vendor Imports Removed
 // import VendorLayout from './Components/Vendor/VendorLayout';
@@ -36,6 +34,7 @@ import UpgradeModal from './Components/Subscription/UpgradeModal.jsx';
 // ...
 
 const SecurityAndGuidelines = lazy(() => import('./pages/SecurityAndGuidelines'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 
 // ------------------------------
 // Home Redirect Component
@@ -89,55 +88,6 @@ const AuthenticatRoute = ({ children }) => {
 // Dashboard Layout (Auth pages)
 // ------------------------------
 
-const PlanExpiryBanner = () => {
-    const { plan, planEndDate, setIsUpgradeModalOpen } = useSubscription();
-
-    if (!planEndDate || !plan || plan.toLowerCase() === 'basic' || plan.toLowerCase() === 'free') return null;
-
-    const endDate = new Date(planEndDate);
-    const now = new Date();
-    const diffTime = endDate.getTime() - now.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays <= 3 && diffDays > 0) {
-        return (
-            <div className="bg-gradient-to-r from-red-500/90 to-orange-500/90 backdrop-blur-md text-white px-4 py-2.5 flex items-center justify-center sm:justify-between flex-wrap gap-2 text-sm shadow-md z-50 shrink-0 border-b border-red-400/30">
-                <div className="flex items-center gap-2">
-                    <span className="animate-pulse">🔥</span>
-                    <span className="font-medium text-center">
-                        Your <strong>{plan.toUpperCase()}</strong> plan expires in <strong>{diffDays} day{diffDays !== 1 ? 's' : ''}</strong>!
-                    </span>
-                </div>
-                <button 
-                  onClick={() => setIsUpgradeModalOpen(true)}
-                  className="bg-white text-red-600 px-4 py-1.5 rounded-full text-xs font-bold hover:bg-red-50 transition-transform active:scale-95 shadow-sm"
-                >
-                    Renew Now
-                </button>
-            </div>
-        );
-    } else if (diffDays <= 0) {
-        return (
-            <div className="bg-red-600/90 backdrop-blur-md text-white px-4 py-2.5 flex items-center justify-center sm:justify-between flex-wrap gap-2 text-sm shadow-md z-50 shrink-0 border-b border-red-500/30">
-                <div className="flex items-center gap-2">
-                    <span>⚠️</span>
-                    <span className="font-medium text-center">
-                        Your <strong>{plan.toUpperCase()}</strong> plan has expired.
-                    </span>
-                </div>
-                <button 
-                  onClick={() => setIsUpgradeModalOpen(true)}
-                  className="bg-white text-red-600 px-4 py-1.5 rounded-full text-xs font-bold hover:bg-red-50 transition-transform active:scale-95 shadow-sm"
-                >
-                    Upgrade Plan
-                </button>
-            </div>
-        );
-    }
-
-    return null;
-};
-
 const DashboardLayout = () => {
   const [tglState, setTglState] = useRecoilState(toggleState);
   const isSidebarOpen = tglState.sidebarOpen;
@@ -186,8 +136,7 @@ const DashboardLayout = () => {
       <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
 
       <div className="flex-1 flex flex-col min-w-0 bg-transparent h-full relative">
-        <PlanExpiryBanner />
-        
+
         {/* Mobile Header - Hide on Chat/Assistant if they provide their own toggle */}
         {!isFullScreen && !location.pathname.includes('/chat') && !location.pathname.includes('/ai-personal-assistant') && (
           <div className="lg:hidden flex items-center justify-between p-4 border-b border-border bg-secondary shrink-0 z-50 shadow-sm">
@@ -239,17 +188,16 @@ const PlaceholderPage = ({ title }) => (
 // ------------------------------
 
 import { Toaster } from 'react-hot-toast';
+import CookieConsentBanner from './Components/CookieConsentBanner';
 
 const NavigateProvider = () => {
   const [tglState] = useRecoilState(toggleState);
 
   return (
-    <SubscriptionProvider>
+    <>
       <Toaster position="top-right" />
-      <UpgradeModal />
-      <AnimatePresence>
-        {tglState.platformSubTgl && <PlatformSubscriptionModal />}
-      </AnimatePresence>
+      <CreditUpsellPopup />
+      <CookieConsentBanner />
       <Routes>
         {/* Public Routes */}
         <Route path={AppRoute.LANDING} element={<HomeRedirect />} />
@@ -259,9 +207,11 @@ const NavigateProvider = () => {
         <Route path={AppRoute.E_Verification} element={<VerificationForm />} />
         <Route path={AppRoute.FORGOT_PASSWORD} element={<ForgotPassword />} />
         <Route path={AppRoute.RESET_PASSWORD} element={<ResetPassword />} />
+
         <Route path={AppRoute.PRIVACY_POLICY} element={<PrivacyPolicy />} />
         <Route path={AppRoute.TERMS_OF_SERVICE} element={<TermsOfService />} />
         <Route path={AppRoute.COOKIE_POLICY} element={<CookiePolicy />} />
+        <Route path="/pricing" element={<Pricing />} />
 
         {/* Dashboard (Protected) */}
         <Route
@@ -273,6 +223,11 @@ const NavigateProvider = () => {
           <Route path="ai-personal-assistant" element={<ProtectedRoute><AiPersonalAssistantDashboard /></ProtectedRoute>} />
 
           <Route path="profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+          <Route path="admin" element={
+            <Suspense fallback={<div className="flex items-center justify-center h-full">Loading...</div>}>
+              <AdminDashboard />
+            </Suspense>
+          } />
           <Route path="security" element={
             <Suspense fallback={<div className="flex items-center justify-center h-full">Loading...</div>}>
               <SecurityAndGuidelines />
@@ -287,7 +242,7 @@ const NavigateProvider = () => {
         {/* Catch All */}
         <Route path="*" element={<Navigate to={AppRoute.LANDING} replace />} />
       </Routes>
-    </SubscriptionProvider>
+    </>
   );
 };
 

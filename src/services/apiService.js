@@ -35,17 +35,25 @@ apiClient.interceptors.response.use(
       localStorage.removeItem('user');
       window.location.href = '/login';
     }
+
+    if (error.response?.status === 403 && error.response?.data?.code === 'OUT_OF_CREDITS') {
+      const user = JSON.parse(localStorage.getItem('user') || '{}');
+      user.credits = error.response.data.available || 0;
+      localStorage.setItem('user', JSON.stringify(user));
+
+      window.dispatchEvent(new CustomEvent('out_of_credits'));
+    }
     return Promise.reject(error);
   }
 );
 
 export const apiService = {
   // --- AI Tools ---
-  async generateImage(prompt, aspectRatio = '1:1') {
+  async generateImage(prompt, aspectRatio = '1:1', modelId = 'imagen-3.0-generate-001') {
     try {
-      console.log("[Frontend] Generating image for prompt:", prompt, "Ratio:", aspectRatio);
+      console.log("[Frontend] Generating image for prompt:", prompt, "Ratio:", aspectRatio, "Model:", modelId);
       // Increased timeout to 60s for image generation
-      const response = await apiClient.post('/image/generate', { prompt, aspectRatio }, { timeout: 60000 });
+      const response = await apiClient.post('/image/generate', { prompt, aspectRatio, modelId }, { timeout: 60000 });
       console.log("[Frontend] Image generation success:", response.data);
       return response.data;
     } catch (error) {
@@ -70,11 +78,11 @@ export const apiService = {
     }
   },
 
-  async generateVideo(prompt, duration = 5, quality = 'medium', aspectRatio = '16:9') {
+  async generateVideo(prompt, duration = 5, quality = 'medium', aspectRatio = '16:9', modelId = 'veo-3.1-fast-generate-001', resolution = '1080p') {
     try {
-      console.log(`[Frontend] Generating video for prompt: ${prompt}, Ratio: ${aspectRatio}`);
-      // Increased timeout to 120s for video generation as it takes longer
-      const response = await apiClient.post('/video/generate', { prompt, duration, quality, aspectRatio }, { timeout: 120000 });
+      console.log(`[Frontend] Generating video for prompt: ${prompt}, Ratio: ${aspectRatio}, Model: ${modelId}, Res: ${resolution}`);
+      // Increased timeout to 900s (15 minutes) for video generation as it regularly takes > 5 minutes
+      const response = await apiClient.post('/video/generate', { prompt, duration, quality, aspectRatio, modelId, resolution }, { timeout: 900000 });
       console.log("[Frontend] Video generation success:", response.data);
       return response.data;
     } catch (error) {
@@ -491,6 +499,27 @@ export const apiService = {
     }
   },
 
+  // --- Legal ---
+  async getLegalPage(pageType) {
+    try {
+      const response = await apiClient.get(`/legal/${pageType}`);
+      return response.data.data;
+    } catch (error) {
+      console.error(`Failed to fetch ${pageType}:`, error);
+      return null;
+    }
+  },
+
+  async updateLegalPage(pageType, sections) {
+    try {
+      const response = await apiClient.put(`/legal/${pageType}`, { sections });
+      return response.data;
+    } catch (error) {
+      console.error(`Failed to update ${pageType}:`, error);
+      throw error;
+    }
+  },
+
   async resolveReport(id, status, resolutionNote) {
     try {
       const response = await apiClient.put(`/reports/${id}/resolve`, { status, resolutionNote });
@@ -548,6 +577,76 @@ export const apiService = {
       return response.data;
     } catch (error) {
       console.error("Failed to delete task:", error);
+      throw error;
+    }
+  },
+
+  // --- AIBASE & Knowledge ---
+  async getKnowledgeDocuments() {
+    try {
+      const response = await apiClient.get('/aibase/knowledge/documents');
+      return response.data;
+    } catch (error) {
+      console.error("Failed to fetch knowledge documents:", error);
+      throw error;
+    }
+  },
+
+  async uploadKnowledgeDocument(formData, onProgress) {
+    try {
+      const response = await apiClient.post('/aibase/knowledge/upload', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (progressEvent) => {
+          if (onProgress) {
+            const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+            onProgress(percentCompleted);
+          }
+        }
+      });
+      return response.data;
+    } catch (error) {
+      console.error("Failed to upload knowledge document:", error);
+      throw error;
+    }
+  },
+
+  async deleteKnowledgeDocument(id) {
+    try {
+      const response = await apiClient.delete(`/aibase/knowledge/${id}`);
+      return response.data;
+    } catch (error) {
+      console.error("Failed to delete knowledge document:", error);
+      throw error;
+    }
+  },
+
+  async aibaseChat(payload) {
+    try {
+      const response = await apiClient.post('/aibase/chat', payload);
+      return response.data;
+    } catch (error) {
+      console.error("Failed to generate AIBASE chat response:", error);
+      throw error;
+    }
+  },
+
+  // --- Credits & Subscription ---
+  async getCreditHistory() {
+    try {
+      const response = await apiClient.get('/subscription/credit-history');
+      return response.data;
+    } catch (error) {
+      console.error("Failed to fetch credit history:", error);
+      throw error;
+    }
+  },
+
+  async getUserCredits() {
+    try {
+      const response = await apiClient.get('/subscription/user-credits');
+      return response.data;
+    } catch (error) {
+      console.error("Failed to fetch user credits:", error);
       throw error;
     }
   }

@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect, Fragment } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { useSubscription } from '../context/SubscriptionContext';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Send, Bot, User, Sparkles, Plus, Monitor, ChevronDown, History, Paperclip, X, FileText, Image as ImageIcon, Cloud, HardDrive, Edit2, Download, Mic, Wand2, Eye, FileSpreadsheet, Presentation, File as FileIcon, MoreVertical, Trash2, Check, Camera, Video, Copy, ThumbsUp, ThumbsDown, Share, Search, Undo2, Menu as MenuIcon, Volume2, Pause, Headphones, MessageCircle, ExternalLink, ZoomIn, ZoomOut, RotateCcw, Minus, Code, Globe, Film, ShoppingBag, Youtube } from 'lucide-react';
 import { renderAsync } from 'docx-preview';
@@ -32,6 +31,8 @@ import InstaReelMaker from '../Components/InstaReelMaker/InstaReelMaker';
 import EComAdStudio from '../Components/EComAdStudio/EComAdStudio';
 import FacelessVideoExplainer from '../Components/FacelessVideoExplainer/FacelessVideoExplainer';
 import PricingModal from '../Components/Pricing/PricingModal';
+import PremiumUpsellModal from '../Components/PremiumUpsellModal';
+import { getSubscriptionDetails } from '../services/pricingService';
 
 
 const FEEDBACK_PROMPTS = {
@@ -64,26 +65,26 @@ const FEEDBACK_PROMPTS = {
 const TOOL_PRICING = {
   chat: {
     models: [
-      { id: 'gemini-flash', name: 'Gemini Flash', price: 0, speed: 'Fast', description: 'Free chat model' }
+      { id: 'gemini-flash', name: 'AISA Flash', price: 0, speed: 'Fast', description: 'Free chat model' }
     ]
   },
   image: {
     models: [
-      { id: 'gemini-flash', name: 'Gemini Flash', price: 0, speed: 'Fast', description: 'Basic image analysis' },
-      { id: 'gemini-pro', name: 'Gemini Pro Vision', price: 0.02, speed: 'Medium', description: 'Advanced image understanding' },
-      { id: 'gpt4-vision', name: 'GPT-4 Vision', price: 0.05, speed: 'Slow', description: 'Premium image analysis' }
+      { id: 'gemini-flash', name: 'AISA Flash', price: 0, speed: 'Fast', description: 'Basic image analysis' },
+      { id: 'gemini-pro', name: 'AISA Pro Vision', price: 0.02, speed: 'Medium', description: 'Advanced image understanding' },
+      { id: 'gpt4-vision', name: 'AISA Vision Premium', price: 0.05, speed: 'Slow', description: 'Premium image analysis' }
     ]
   },
   document: {
     models: [
-      { id: 'gemini-flash', name: 'Gemini Flash', price: 0, speed: 'Fast', description: 'Basic document analysis' },
-      { id: 'gemini-pro', name: 'Gemini Pro', price: 0.02, speed: 'Medium', description: 'Advanced document processing' },
-      { id: 'gpt4', name: 'GPT-4', price: 0.03, speed: 'Medium', description: 'Premium document analysis' }
+      { id: 'gemini-flash', name: 'AISA Flash', price: 0, speed: 'Fast', description: 'Basic document analysis' },
+      { id: 'gemini-pro', name: 'AISA Pro', price: 0.02, speed: 'Medium', description: 'Advanced document processing' },
+      { id: 'gpt4', name: 'AISA Premium', price: 0.03, speed: 'Medium', description: 'Premium document analysis' }
     ]
   },
   voice: {
     models: [
-      { id: 'gemini-flash', name: 'Gemini Flash', price: 0, speed: 'Fast', description: 'Standard voice recognition' }
+      { id: 'gemini-flash', name: 'AISA Flash', price: 0, speed: 'Fast', description: 'Standard voice recognition' }
     ]
   }
 };
@@ -236,7 +237,29 @@ const ImageViewer = ({ src, alt }) => {
 };
 
 const Chat = () => {
-  const { checkLimitLocally, refreshSubscription } = useSubscription();
+  const checkLimitLocally = () => true;
+  const refreshSubscription = () => { };
+
+  // Premium access check: fires event for upsell modal if user is on free plan
+  const [isPremiumUser, setIsPremiumUser] = React.useState(null);
+  useEffect(() => {
+    const user = getUserData();
+    if (!user?.token) { setIsPremiumUser(false); return; }
+    getSubscriptionDetails()
+      .then(data => {
+        const hasSub = data?.subscription && data.subscription?.planId;
+        const hasPaidPlan = hasSub && (data.subscription?.planId?.priceMonthly > 0 || data.subscription?.planId?.priceYearly > 0);
+        setIsPremiumUser(hasPaidPlan || data?.founderStatus || false);
+      })
+      .catch(() => setIsPremiumUser(false));
+  }, []);
+
+  const checkPremiumTool = (toolName) => {
+    if (isPremiumUser === null) return true; // still loading, allow optimistically
+    if (isPremiumUser) return true;
+    window.dispatchEvent(new CustomEvent('premium_required', { detail: { toolName } }));
+    return false;
+  };
   const { sessionId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -308,7 +331,10 @@ const Chat = () => {
   const [isEComAdStudio, setIsEComAdStudio] = useState(false);
   const [isFacelessVideo, setIsFacelessVideo] = useState(false);
   const [videoAspectRatio, setVideoAspectRatio] = useState('');
+  const [videoModelId, setVideoModelId] = useState('veo-3.1-fast-generate-001');
+  const [videoResolution, setVideoResolution] = useState('1080p');
   const [imageAspectRatio, setImageAspectRatio] = useState('1:1');
+  const [imageModelId, setImageModelId] = useState('imagen-3.0-generate-001');
   const abortControllerRef = useRef(null);
   const voiceUsedRef = useRef(false); // Track if voice input was used
   const inputRef = useRef(null); // Ref for textarea input
@@ -988,7 +1014,7 @@ const Chat = () => {
 
       try {
         // Use apiService
-        const data = await apiService.generateVideo(prompt, 5, 'medium', videoAspectRatio);
+        const data = await apiService.generateVideo(prompt, 5, 'medium', videoAspectRatio, videoModelId, videoResolution);
 
         if (data.videoUrl) {
           // Add the generated video to the message
@@ -1024,7 +1050,7 @@ const Chat = () => {
           toast.success('Generated preview image');
         }
       } catch (error) {
-        const errorMsg = error.response?.data?.message || 'Failed to generate video';
+        const errorMsg = error.response?.data?.message || error.response?.data?.error || error.message || 'Failed to generate video';
 
         // If we got an image URL even with error (sometimes happens with 200 fallback but let's be safe)
         if (error.response?.data?.imageUrl) {
@@ -1039,7 +1065,7 @@ const Chat = () => {
           return;
         }
 
-        setMessages(prev => prev.map(msg => msg.id === tempId ? { ...msg, content: `❌ ${errorMsg}` } : msg));
+        setMessages(prev => prev.map(msg => msg.id === tempId ? { ...msg, isGenerating: false, content: `❌ ${errorMsg}` } : msg));
         toast.error(errorMsg);
       }
     } catch (error) {
@@ -1104,7 +1130,7 @@ const Chat = () => {
 
       try {
         // Use apiService
-        const data = await apiService.generateImage(prompt, imageAspectRatio);
+        const data = await apiService.generateImage(prompt, imageAspectRatio, imageModelId);
 
         if (data && (data.imageUrl || data.data)) {
           const finalUrl = data.imageUrl || data.data; // Handle different response structures
@@ -1189,6 +1215,10 @@ const Chat = () => {
       if (inputRef.current) inputRef.current.value = '';
       setInputValue('');
 
+      // ✅ Clear the attachment immediately when send is pressed
+      handleRemoveFile();
+      if (inputRef.current) inputRef.current.style.height = 'auto';
+
       // Ensure the prompt and loading state are visible
       setTimeout(() => scrollToBottom(true), 50);
 
@@ -1233,7 +1263,6 @@ const Chat = () => {
           };
 
           setMessages(prev => prev.map(msg => msg.id === tempId ? editMessage : msg));
-          handleRemoveFile(); // SUCCESS - remove files now
           toast.success('Image edited successfully!');
           refreshSubscription();
 
@@ -1245,8 +1274,7 @@ const Chat = () => {
       } catch (error) {
         console.error("Image Edit Error:", error);
         const errorMsg = error.response?.data?.message || error.message || 'Failed to edit image';
-        setMessages(prev => prev.map(msg => msg.id === tempId ? { ...msg, content: `❌ ${errorMsg}` } : msg));
-        handleRemoveFile(); // Clean up on error too
+        setMessages(prev => prev.map(msg => msg.id === tempId ? { ...msg, isGenerating: false, content: `❌ ${errorMsg}` } : msg));
         toast.error(errorMsg);
       }
     } catch (error) {
@@ -2433,6 +2461,16 @@ ${documentConvertActive ? `### DOCUMENT CONVERSION MODE ENABLED (CRITICAL):
           return;
         }
 
+        // Out of credits — popup already shown by geminiService, just stop gracefully
+        if (aiResponseData && (aiResponseData.error === "OUT_OF_CREDITS" || aiResponseData.error === "PREMIUM_ONLY")) {
+          setIsLoading(false);
+          isSendingRef.current = false;
+          // Remove the placeholder loading message if added
+          setMessages(prev => prev.filter(m => !m.isProcessing && !m.isLoading));
+          return;
+        }
+
+
         // Handle response - could be string (old format) or object (new format with conversion)
         let aiResponseText = '';
         let conversionData = null;
@@ -3391,11 +3429,7 @@ ${documentConvertActive ? `### DOCUMENT CONVERSION MODE ENABLED (CRITICAL):
       const SYSTEM_INSTRUCTION = `
 You are AISA, an advanced AI assistant.
 IMAGE GENERATION CAPABILITIES:
-If the user asks for an image (e.g., "generate", "create", "draw", "show me a pic", "image dikhao", "photo bhejo", "pic do"), you MUST generate it using the Pollinations API.
-Format: ![Image](https://image.pollinations.ai/prompt/{URL_ENCODED_DESCRIPTION}?nologo=true)
-Example: ![Cyberpunk City](https://image.pollinations.ai/prompt/cyberpunk%20city%20neon%20lights?nologo=true)
-Do NOT say "I cannot create images". You CAN by using this link format. 
-For "Remix" requests with an attachment, analyze the attached image, then create a prompt that combines the image's description with the user's requested changes.
+If the user asks for an image (e.g., "generate", "create", "draw", "show me a pic", "image dikhao", "photo bhejo", "pic do"), tell them to use the Image Generation mode via the Magic Tools button. Do NOT attempt to generate images inline.
 `;
 
       const aiResponseData = await generateChatResponse(
@@ -4200,8 +4234,7 @@ For "Remix" requests with an attachment, analyze the attached image, then create
                                         e.target.src = retryUrl;
                                       }, 2000);
                                     } else {
-                                      const finalErrorMsg = msg.imageUrl?.includes('cloudinary') ? 'Cloudinary Error' :
-                                        msg.imageUrl?.includes('pollinations') ? 'AI Model Error' : 'Display Issue';
+                                      const finalErrorMsg = msg.imageUrl?.includes('cloudinary') ? 'Cloudinary Error' : 'Image Load Error';
                                       e.target.src = `https://placehold.co/600x400/222/fff?text=${encodeURIComponent(finalErrorMsg)}%0AClick+to+Retry`;
                                       e.target.style.cursor = 'pointer';
                                       e.target.onclick = (event) => {
@@ -4874,6 +4907,7 @@ For "Remix" requests with an attachment, analyze the attached image, then create
                         <button
                           type="button"
                           onClick={() => {
+                            if (!checkPremiumTool('Generate Image')) return;
                             setIsToolsMenuOpen(false);
                             setIsImageGeneration(!isImageGeneration);
                             setIsVideoGeneration(false);
@@ -4897,6 +4931,7 @@ For "Remix" requests with an attachment, analyze the attached image, then create
                         <button
                           type="button"
                           onClick={() => {
+                            if (!checkPremiumTool('Generate Video')) return;
                             setIsToolsMenuOpen(false);
                             setIsVideoGeneration(!isVideoGeneration);
                             setIsImageGeneration(false);
@@ -4920,6 +4955,7 @@ For "Remix" requests with an attachment, analyze the attached image, then create
                         <button
                           type="button"
                           onClick={() => {
+                            if (!checkPremiumTool('Web Search')) return;
                             setIsToolsMenuOpen(false);
                             setIsWebSearch(!isWebSearch);
                             setIsDeepSearch(false);
@@ -4944,6 +4980,7 @@ For "Remix" requests with an attachment, analyze the attached image, then create
                         <button
                           type="button"
                           onClick={() => {
+                            if (!checkPremiumTool('Deep Search')) return;
                             setIsToolsMenuOpen(false);
                             setIsDeepSearch(!isDeepSearch);
                             setIsWebSearch(false);
@@ -4968,6 +5005,7 @@ For "Remix" requests with an attachment, analyze the attached image, then create
                         <button
                           type="button"
                           onClick={() => {
+                            if (!checkPremiumTool('Convert to Audio')) return;
                             setIsToolsMenuOpen(false);
                             setIsAudioConvertMode(!isAudioConvertMode);
                             setIsDeepSearch(false);
@@ -4991,6 +5029,7 @@ For "Remix" requests with an attachment, analyze the attached image, then create
                         <button
                           type="button"
                           onClick={() => {
+                            if (!checkPremiumTool('Convert Documents')) return;
                             setIsToolsMenuOpen(false);
                             setIsDocumentConvert(!isDocumentConvert);
                             setIsDeepSearch(false);
@@ -5014,6 +5053,7 @@ For "Remix" requests with an attachment, analyze the attached image, then create
                         <button
                           type="button"
                           onClick={() => {
+                            if (!checkPremiumTool('Code Writer')) return;
                             setIsToolsMenuOpen(false);
                             setIsCodeWriter(!isCodeWriter);
                             setIsDeepSearch(false);
@@ -5033,6 +5073,31 @@ For "Remix" requests with an attachment, analyze the attached image, then create
                           <div className="flex-1 min-w-0">
                             <span className="text-[14px] font-bold text-maintext block leading-tight">Code Writer</span>
                             <span className="text-[10px] text-subtext block leading-tight truncate mt-0.5">Write & debug code with AISA</span>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!checkPremiumTool('Edit Image')) return;
+                            setIsToolsMenuOpen(false);
+                            setIsMagicEditing(!isMagicEditing);
+                            setIsDeepSearch(false);
+                            setIsImageGeneration(false);
+                            setIsVideoGeneration(false);
+                            setIsAudioConvertMode(false);
+                            setIsDocumentConvert(false);
+                            setIsCodeWriter(false);
+                            if (!isMagicEditing) toast.success("Image Editing Mode Enabled");
+                          }}
+                          className={`w-full text-left px-3 py-2 flex items-center gap-3 rounded-2xl transition-all group cursor-pointer ${isMagicEditing ? 'bg-primary/10' : 'hover:bg-primary/5'}`}
+                        >
+                          <div className={`w-10 h-10 rounded-full border flex items-center justify-center transition-colors shrink-0 ${isMagicEditing ? 'bg-primary border-primary text-white' : 'bg-surface border-border group-hover:border-primary/30 group-hover:bg-primary/10'}`}>
+                            <Wand2 className="w-4.5 h-4.5" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <span className="text-[14px] font-bold text-maintext block leading-tight">Edit Image</span>
+                            <span className="text-[10px] text-subtext block leading-tight truncate mt-0.5">Edit image via Vertex AI</span>
                           </div>
                         </button>
                       </div>
@@ -5191,6 +5256,17 @@ For "Remix" requests with an attachment, analyze the attached image, then create
                             </select>
                             <ChevronDown size={12} className="absolute right-0 pointer-events-none" />
                           </div>
+                          <div className="relative flex items-center ml-1 border-l border-pink-500/20 pl-2">
+                            <select
+                              className="bg-transparent outline-none appearance-none cursor-pointer font-bold pr-4 pl-1 text-[11px] max-w-[150px] sm:max-w-[200px] truncate"
+                              value={imageModelId}
+                              onChange={(e) => setImageModelId(e.target.value)}
+                            >
+                              <option className="bg-white dark:bg-zinc-900 text-slate-800 dark:text-white font-medium" value="imagen-3.0-generate-001">Imagen 3.0 (60 Credits)</option>
+                              <option className="bg-white dark:bg-zinc-900 text-slate-800 dark:text-white font-medium" value="imagen-4.0-ultra-generate-001">Imagen 4 Ultra (80 Credits)</option>
+                            </select>
+                            <ChevronDown size={12} className="absolute right-0 pointer-events-none" />
+                          </div>
                           <button onClick={() => setIsImageGeneration(false)} className="ml-1 hover:text-pink-800"><X size={12} /></button>
                         </motion.div>
                       )}
@@ -5209,6 +5285,31 @@ For "Remix" requests with an attachment, analyze the attached image, then create
                               <option className="bg-white dark:bg-zinc-900 text-slate-800 dark:text-white font-medium" value="1:1">1:1 – For Instagram Square Post</option>
                             </select>
                             <ChevronDown size={12} className="absolute right-0 pointer-events-none" />
+                          </div>
+                          <div className="relative flex items-center ml-1 border-l border-red-500/20 pl-2">
+                            <select
+                              className="bg-transparent outline-none appearance-none cursor-pointer font-bold pr-4 pl-1 text-[11px] max-w-[150px] sm:max-w-[200px] truncate"
+                              value={videoResolution}
+                              onChange={(e) => setVideoResolution(e.target.value)}
+                            >
+                              <option className="bg-white dark:bg-zinc-900 text-slate-800 dark:text-white font-medium" value="1080p">1080p {videoModelId === 'veo-3.1-generate-001' ? '(800 Credits/s)' : '(300 Credits/s)'}</option>
+                              <option className="bg-white dark:bg-zinc-900 text-slate-800 dark:text-white font-medium" value="4k">4K {videoModelId === 'veo-3.1-generate-001' ? '(1200 Credits/s)' : '(700 Credits/s)'}</option>
+                            </select>
+                            <ChevronDown size={12} className="absolute right-0 pointer-events-none" />
+                          </div>
+                          <div className="relative flex items-center ml-1 border-l border-red-500/20 pl-2">
+                            <select
+                              className="bg-transparent outline-none appearance-none cursor-pointer font-bold pr-4 pl-1 text-[11px] max-w-[150px] sm:max-w-[200px] truncate"
+                              value={videoModelId}
+                              onChange={(e) => setVideoModelId(e.target.value)}
+                            >
+                              <option className="bg-white dark:bg-zinc-900 text-slate-800 dark:text-white font-medium" value="veo-3.1-fast-generate-001">AISA Video Fast</option>
+                              <option className="bg-white dark:bg-zinc-900 text-slate-800 dark:text-white font-medium" value="veo-3.1-generate-001">AISA Video Pro</option>
+                            </select>
+                            <ChevronDown size={12} className="absolute right-0 pointer-events-none" />
+                          </div>
+                          <div className="ml-1 border-l border-red-500/20 pl-2 text-[10px] text-red-600/80 bg-red-500/5 px-2 py-0.5 rounded-full whitespace-nowrap hidden sm:block">
+                            Charges: {videoModelId === 'veo-3.1-generate-001' ? (videoResolution === '4k' ? '1200' : '800') : (videoResolution === '4k' ? '700' : '300')} Credits/s
                           </div>
                           <button onClick={() => setIsVideoGeneration(false)} className="ml-1 hover:text-red-800"><X size={12} /></button>
                         </motion.div>
@@ -5574,6 +5675,7 @@ For "Remix" requests with an attachment, analyze the attached image, then create
           </div>
         )
       }
+<<<<<<< HEAD
       {/* ===== INSTA REEL MAKER MODAL ===== */}
       <AnimatePresence>
         {isInstaReelMaker && (
@@ -5595,6 +5697,9 @@ For "Remix" requests with an attachment, analyze the attached image, then create
         )}
       </AnimatePresence>
 
+=======
+      <PremiumUpsellModal />
+>>>>>>> 6aa1e2582801868a252dac269e151bb685f1c607
     </div >
   );
 };
