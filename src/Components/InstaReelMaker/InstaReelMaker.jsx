@@ -94,7 +94,7 @@ const InstaReelMaker = ({ onClose }) => {
       const response = await axios.post(
         apis.generateReel,
         { topic: topic.trim(), language, style, duration },
-        { headers, timeout: 240000 }
+        { headers, timeout: 600000 }
       );
 
       stopStepAnimation();
@@ -155,90 +155,38 @@ const InstaReelMaker = ({ onClose }) => {
         return;
       }
 
-      let newImageUrl = null;
-
-      // Try backend first  
-      try {
-        const genRes = await axios.post(
-          apis.imageGenerate,
-          { prompt: promptToUse, aspectRatio: '9:16' },
-          { 
-            headers: { Authorization: `Bearer ${token}` },
-            timeout: 60000 
-          }
-        );
-
-        if (genRes.data?.success) {
-          newImageUrl = genRes.data.data || genRes.data.imageUrl;
+      // Use new backend-driven replacement
+      const response = await axios.post(
+        apis.reelReplaceScene,
+        {
+          prompt: promptToUse,
+          index: index,
+          existingImagePids: result.imagePids,
+          existingAudioPid: result.audioPid,
+          duration: result.duration || duration,
+          texts: result.script?.scenes?.map(s => s.text) || [],
+          topic: topic
+        },
+        { 
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: 120000 
         }
-      } catch (backendErr) {
-        console.warn('[REPLACE] Backend image gen failed:', backendErr.response?.status, backendErr.message);
-        // Fallback: generate directly via Pollinations from frontend
-        try {
-          toast.loading('Trying alternative image source...', { id: toastId });
-          const safePrompt = encodeURIComponent((promptToUse + ', vertical 9:16, cinematic, no text').substring(0, 300));
-          newImageUrl = `https://image.pollinations.ai/prompt/${safePrompt}?width=1080&height=1920&nologo=true&model=flux&seed=${Date.now() + index}`;
-          // Verify the image loads (short test)
-          await new Promise((resolve, reject) => {
-            const img = new Image();
-            img.onload = resolve;
-            img.onerror = reject;
-            img.src = newImageUrl;
-            setTimeout(reject, 10000, new Error('Image load timeout'));
-          });
-        } catch (fallbackErr) {
-          console.error('[REPLACE] Fallback also failed:', fallbackErr.message);
-          toast.error('Could not generate new image. Try again later.', { id: toastId });
-          setIsReplacing(null);
-          return;
-        }
+      );
+
+      if (response.data?.success) {
+        const { videoUrl, newImageUrl, newPid, updatedImagePids } = response.data.data;
+        
+        setResult(prev => ({
+          ...prev,
+          imageUrls: prev.imageUrls.map((url, i) => i === index ? newImageUrl : url),
+          imagePids: updatedImagePids,
+          videoUrl: videoUrl
+        }));
+
+        toast.success('Scene replaced! ✅', { id: toastId });
+      } else {
+        throw new Error(response.data?.message || 'Replacement failed');
       }
-
-      if (!newImageUrl) {
-        toast.error('No image returned. Try again.', { id: toastId });
-        setIsReplacing(null);
-        return;
-      }
-
-      // Update state with new image
-      const newImageUrls = [...(result.imageUrls || [])];
-      const newImagePids = [...(result.imagePids || [])];
-      newImageUrls[index] = newImageUrl;
-      
-      // Try to extract PID for video URL rebuild
-      const newPid = extractPid(newImageUrl);
-      if (newPid) newImagePids[index] = newPid;
-
-      // Re-construct video URL if we have all PIDs
-      let newVideoUrl = result.videoUrl;
-      if (newImagePids.length > 0 && newImagePids.every(Boolean)) {
-        const cloudName = 'dcypjayli';
-        const totalDur = parseInt(result.duration || duration) || 20;
-        const slideDur = Math.max(1, Math.floor(totalDur / newImagePids.length));
-        const baseTrans = 'w_1080,h_1920,b_black';
-        const layers = newImagePids.map((pid, i) => {
-          const encPid = pid.replace(/\//g, ':');
-          const offset = i * slideDur;
-          let layerStr = `l_image:${encPid},w_1080,h_1920,c_fill,e_zoompan/fl_layer_apply,so_${offset},du_${slideDur}`;
-          if (result.script?.scenes?.[i]?.text) {
-            const textOverlay = encodeURIComponent(result.script.scenes[i].text);
-            layerStr += `/l_text:arial_65_bold_center:${textOverlay},co_white,w_880,c_fit/bo_4px_solid_black/fl_layer_apply,g_north,y_300,so_${offset},du_${slideDur}`;
-          }
-          return layerStr;
-        });
-        const chain = [baseTrans, ...layers].join('/');
-        const finalBase = result.audioPid || newImagePids[0];
-        newVideoUrl = `https://res.cloudinary.com/${cloudName}/video/upload/${chain}/${finalBase}.mp4?t=${Date.now()}`;
-      }
-
-      setResult(prev => ({
-        ...prev,
-        imageUrls: newImageUrls,
-        imagePids: newImagePids,
-        videoUrl: newVideoUrl
-      }));
-
-      toast.success('Scene replaced! ✅', { id: toastId });
     } catch (err) {
       console.error('[REPLACE] Unexpected error:', err);
       toast.error('Failed to replace image. Check console.', { id: toastId });

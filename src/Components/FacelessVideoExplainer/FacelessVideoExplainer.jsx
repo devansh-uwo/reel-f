@@ -92,7 +92,7 @@ const FacelessVideoExplainer = ({ onClose }) => {
           videoDuration: durationValue, 
           voiceStyle 
         },
-        { headers, timeout: 180000 }
+        { headers, timeout: 600000 }
       );
 
       stopStepAnimation();

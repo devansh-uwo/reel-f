@@ -95,6 +95,7 @@ const apis = {
     verify: `${API}/subscription/verify-payment`,
   },
   generateReel: `${API}/reel/generate`,
+  reelReplaceScene: `${API}/reel/replace-scene`,
   generateAd: `${API}/ad-studio/generate`,
   generateFacelessVideo: `${API}/faceless-video/generate`,
   imageGenerate: `${API}/image/generate`,

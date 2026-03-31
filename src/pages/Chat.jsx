@@ -30,7 +30,6 @@ import OnboardingModal from '../Components/OnboardingModal';
 import InstaReelMaker from '../Components/InstaReelMaker/InstaReelMaker';
 import EComAdStudio from '../Components/EComAdStudio/EComAdStudio';
 import FacelessVideoExplainer from '../Components/FacelessVideoExplainer/FacelessVideoExplainer';
-import PricingModal from '../Components/Pricing/PricingModal';
 import PremiumUpsellModal from '../Components/PremiumUpsellModal';
 import { getSubscriptionDetails } from '../services/pricingService';
 
@@ -5675,7 +5674,6 @@ If the user asks for an image (e.g., "generate", "create", "draw", "show me a pi
           </div>
         )
       }
-<<<<<<< HEAD
       {/* ===== INSTA REEL MAKER MODAL ===== */}
       <AnimatePresence>
         {isInstaReelMaker && (
@@ -5697,9 +5695,7 @@ If the user asks for an image (e.g., "generate", "create", "draw", "show me a pi
         )}
       </AnimatePresence>
 
-=======
       <PremiumUpsellModal />
->>>>>>> 6aa1e2582801868a252dac269e151bb685f1c607
     </div >
   );
 };
